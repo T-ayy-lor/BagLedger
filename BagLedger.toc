@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: Bag Ledger
+## Notes: Your bags as a spreadsheet: count, item, type, what a vendor pays and what the auction house lists it for, each and for the lot. Pin the items you care about to the top.
+## Version: 0.1.0
+## Author: T-ayy-lor
+## IconTexture: Interface\Icons\INV_Misc_Bag_08
+## SavedVariables: BagLedgerDB
+## OptionalDeps: Auctionator
+## X-Credits: Which professions use an item comes from LibProfessionDB by Pimptasty (MIT license).
+
+Core.lua
+Professions.lua
+Items.lua
+UI.lua
+Keys.lua
