@@ -1,0 +1,71 @@
+# When a release is published on GitHub, its zip goes to CurseForge too.
+# Run it by hand (Actions > Upload to CurseForge > Run workflow, or
+# `gh workflow run curseforge.yml -f tag=v0.1.0`) to upload a release that
+# is already out: its zip on GitHub is what goes up.
+name: Upload to CurseForge
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release to upload (its tag, e.g. v0.1.0)"
+        required: true
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the zip (unzips to a BagLedger folder) and attach it to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p build/BagLedger dist
+          git archive HEAD | tar -x -C build/BagLedger
+          rm -rf build/BagLedger/.github build/BagLedger/.gitattributes build/BagLedger/.gitignore
+          (cd build && zip -qr "../dist/BagLedger-${TAG#v}.zip" BagLedger)
+          gh release upload "$TAG" dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Download the release's zip
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.zip' --dir dist
+      - name: Upload to CurseForge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          NOTES: ${{ github.event.release.body }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+          PROJECT: "1848385"
+          GAME_VERSION: "1.60.1"
+          ADDON: "Bag Ledger"
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            NOTES=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)
+            PRERELEASE=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease --jq .isPrerelease)
+          fi
+          file=$(ls dist/*.zip | head -1)
+          api=https://wow.curseforge.com/api
+          # CurseForge wants the game version's id: look it up by its name.
+          curl -sS --fail -H "X-Api-Token: $CF_API_TOKEN" "$api/game/versions" -o versions.json
+          ids=$(jq -c --arg v "$GAME_VERSION" '[.[] | select(.name == $v) | .id]' versions.json)
+          if [ "$ids" = "[]" ]; then
+            echo "CurseForge has no game version named $GAME_VERSION. Names starting with 1.:"
+            jq -r '.[] | select(.name | startswith("1.")) | "\(.id)  \(.name)"' versions.json
+            exit 1
+          fi
+          type=release
+          if [ "$PRERELEASE" = "true" ]; then type=beta; fi
+          if [ -z "$NOTES" ]; then NOTES="See the release on GitHub."; fi
+          metadata=$(jq -n --arg c "$NOTES" --arg t "$type" --arg n "$ADDON ${TAG#v}" --argjson g "$ids" \
+            '{changelog: $c, changelogType: "markdown", displayName: $n, releaseType: $t, gameVersions: $g}')
+          curl -sS --fail-with-body -H "X-Api-Token: $CF_API_TOKEN" \
+            --form-string "metadata=$metadata" -F "file=@$file" \
+            "$api/projects/$PROJECT/upload-file"
