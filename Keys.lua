@@ -1,6 +1,7 @@
 -- Bag Ledger: the ways in. The bag keys and the bag buttons open it in place of the game's bags,
 -- unless another bag addon is running (then that one keeps the keys). Also the minimap button
--- and /ledger. Nothing else opens or closes the window: no vendor, bank, mailbox or Escape.
+-- and /ledger. Nothing else opens or closes the bags' window: no vendor, bank, mailbox or Escape. (The
+-- bank has a window of its own, up while the bank is open: UI.lua.)
 
 local ADDON, ns = ...
 local Try = ns.Try
@@ -104,7 +105,7 @@ local function ButtonTip(tip)
   tip:AddLine("Click: open or close your bags", 0.4, 0.8, 1)
   local other = ns.OtherBagAddon()
   if other then
-    tip:AddLine(other .. " has the bag keys. Turn it off in the AddOns list for the bag keys to open Bag Ledger.", 0.7, 0.7, 0.7, true)
+    tip:AddLine(other .. " has the bag keys and the bank. Turn it off in the AddOns list for the bag keys to open Bag Ledger, and for the bank to open as a ledger too.", 0.7, 0.7, 0.7, true)
   end
 end
 

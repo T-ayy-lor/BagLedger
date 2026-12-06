@@ -3,15 +3,19 @@
 -- This file: small helpers, the saved data, events.
 --
 -- BagLedgerDB.pins[itemID] = true      pinned items (every character)
--- BagLedgerDB.sort = { key, desc }     the column the list is sorted by
+-- BagLedgerDB.seen[character][itemID]  what the window has shown that character (anything else is new)
+-- BagLedgerDB.held[character][itemID]  { n = how many carried, at = when that last went up }
+-- BagLedgerDB.folds[itemID] = true     items whose stacks are folded into one line (every character)
+-- BagLedgerDB.sorts[tab] = { key, desc, turned }   a tab sorted by a column (none: the tab's own order)
 -- BagLedgerDB.tab                      the type tab last shown
 -- BagLedgerDB.ui                       open, pos (the window), minimap (the button's place)
+-- BagLedgerDB.bank                     the bank's window: pos, height, tab, sorts (nothing in the bank is saved)
 -- BagLedgerDB.errors                   the addon's last 30 errors
 -- BagLedgerDB.client                   facts about the running client: layers (the first row's frame levels), hovered (a row got the mouse)
 
 local ADDON, ns = ...
 
-ns.VERSION = "0.1.0"
+ns.VERSION = "0.2.0"
 ns.ICON = [[Interface\Icons\INV_Misc_Bag_08]]
 
 local unpackSafe = unpack or table.unpack
@@ -97,7 +101,11 @@ function ns.InitDB()
   if type(db) ~= "table" then db = {} end
   db.addonVersion = ns.VERSION
   db.pins = type(db.pins) == "table" and db.pins or {}
-  db.sort = type(db.sort) == "table" and db.sort or {}
+  db.seen = type(db.seen) == "table" and db.seen or {}
+  db.held = type(db.held) == "table" and db.held or {}
+  db.folds = type(db.folds) == "table" and db.folds or {}
+  db.sorts = type(db.sorts) == "table" and db.sorts or {}
+  db.sort = nil -- before 0.2: one sort for every tab
   db.errors = type(db.errors) == "table" and db.errors or {}
   db.ui = type(db.ui) == "table" and db.ui or {}
   db.client = type(db.client) == "table" and db.client or {}
