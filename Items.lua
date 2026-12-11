@@ -653,10 +653,24 @@ function I.BankSlots()
     end
     out.slots[#out.slots + 1] = slot
   end
-  if #tabs < max and Try(B.CanPurchaseBankTab, kind) then
+  -- Another slot can be bought while fewer than the most are bought: the game's own bank window asks
+  -- nothing more (`OnShowOrHideBagCost` in Forever's BankFrame.lua). Up to 0.2.1 this also asked
+  -- `C_Bank.CanPurchaseBankTab`, and in game the buy button never showed (the user, 2026-12-11: "there's
+  -- now way to buy a bank slot??"). Its answer is only noted (`out.can`).
+  local count = Try(B.FetchNumPurchasedBankTabs, kind)
+  if type(count) ~= "number" then count = #tabs end
+  out.can = Try(B.CanPurchaseBankTab, kind)
+  out.bought = count
+  if count < max then
+    -- None bought: the first bank slot (the game's word; it holds the bank's own slots) is free, and the game's own window buys it when it
+    -- shows, but Bag Ledger keeps that window parked out of sight, so it never does (the user, 2026-12-11,
+    -- at a bank for the first time: "I HAVE NO BANK ACCOUNT"). `first`: the buy button buys that one.
+    out.next, out.first = count + 1, count == 0
     local data = Try(B.FetchNextPurchasableBankTabData, kind)
-    if type(data) == "table" and type(data.tabCost) == "number" and data.tabCost > 0 then
-      out.cost, out.canAfford, out.next = data.tabCost, data.canAfford ~= false, #tabs + 1
+    if type(data) == "table" and type(data.tabCost) == "number" then
+      out.cost, out.canAfford = data.tabCost, data.canAfford ~= false
+    else
+      out.canAfford = true -- no price given: the game's question will say it
     end
   end
   return out

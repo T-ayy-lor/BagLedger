@@ -11,11 +11,12 @@
 -- BagLedgerDB.ui                       open, pos (the window), minimap (the button's place)
 -- BagLedgerDB.bank                     the bank's window: pos, height, tab, sorts (nothing in the bank is saved)
 -- BagLedgerDB.errors                   the addon's last 30 errors
--- BagLedgerDB.client                   facts about the running client: layers (the first row's frame levels), hovered (a row got the mouse)
+-- BagLedgerDB.client                   facts about the running client: layers (the first row's frame levels), hovered (a row got the mouse),
+--                                      bankBuy (the game's answers about buying bank bag slots)
 
 local ADDON, ns = ...
 
-ns.VERSION = "0.2.1"
+ns.VERSION = "0.2.2"
 ns.ICON = [[Interface\Icons\INV_Misc_Bag_08]]
 
 local unpackSafe = unpack or table.unpack

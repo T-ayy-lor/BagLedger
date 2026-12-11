@@ -1358,9 +1358,14 @@ local function MakeBankBags(view, frame, foot, slots)
     self:Paint()
     local facts = view.bank
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:AddLine("Buy bag slot", 1, 0.82, 0)
-    GameTooltip:AddLine("Buys the next bag slot of your bank. Put a bag in it, and the bag's slots are added to your bank.", 1, 1, 1, true)
-    if facts and facts.cost then
+    if facts and facts.first then
+      GameTooltip:AddLine("Purchase bank slot", 1, 0.82, 0)
+      GameTooltip:AddLine("Your first bank slot is free. It gives you the bank's own slots; after it, bag slots can be bought.", 1, 1, 1, true)
+    else
+      GameTooltip:AddLine("Buy bag slot", 1, 0.82, 0)
+      GameTooltip:AddLine("Buys the next bag slot of your bank. Put a bag in it, and the bag's slots are added to your bank.", 1, 1, 1, true)
+    end
+    if facts and facts.cost and not facts.first then
       local r, g, b2 = 1, 1, 1
       if not facts.canAfford then r, g, b2 = 1, 0.25, 0.2 end
       GameTooltip:AddDoubleLine("Price", ns.Money(facts.cost, true), 1, 1, 1, r, g, b2)
@@ -1386,6 +1391,10 @@ local function PaintBank(view, frame)
   if not strip then return end
   local facts = I.BankSlots()
   view.bank = facts
+  if ns.db then -- what the game said, for reading after a /reload if buying misbehaves again
+    ns.db.client = ns.db.client or {}
+    ns.db.client.bankBuy = { max = facts.max, bought = facts.bought, can = facts.can, next = facts.next, cost = facts.cost }
+  end
   local x = strip.x
   for i, d in ipairs(facts.slots) do
     local b = strip.buttons[i]
@@ -1409,17 +1418,18 @@ local function PaintBank(view, frame)
   end
   for i = #facts.slots + 1, #strip.buttons do strip.buttons[i]:Hide() end
   strip.slotsEnd = x - BAG_GAP
-  if facts.cost then
+  if facts.next then
+    strip.buy:Say(facts.first and "Purchase bank slot" or "Buy bag slot")
     strip.buy.off = not facts.canAfford
     strip.buy:Paint()
     strip.buy:Show()
-    strip.cost:SetText("|cff8c8c8cNext slot|r  " .. (facts.canAfford and "" or "|cffff4033") .. ns.Money(facts.cost, true) .. (facts.canAfford and "" or "|r"))
+    strip.cost:SetText(facts.first and "|cff8c8c8cFree|r" or facts.cost and ("|cff8c8c8cNext slot|r  " .. (facts.canAfford and "" or "|cffff4033") .. ns.Money(facts.cost, true) .. (facts.canAfford and "" or "|r")) or "")
   else
     strip.buy:Hide()
     strip.cost:SetText((facts.max > 1 and facts.bought >= facts.max) and "|cff8c8c8cEvery bag slot bought|r" or "")
   end
   strip.cost:ClearAllPoints()
-  if facts.cost then
+  if facts.next then
     strip.cost:SetPoint("RIGHT", strip.buy, "LEFT", -JUNK_GAP, 0)
   else
     strip.cost:SetPoint("RIGHT", strip, "RIGHT", -JUNK_RIGHT, 0)
@@ -1927,7 +1937,9 @@ local function Refresh(view)
   if #list == 0 then
     frame.empty:ClearAllPoints()
     frame.empty:SetPoint("TOP", frame.content, "TOP", 0, -24)
-    frame.empty:SetText(totals.all == 0 and (view.place == "bank" and "Your bank is empty." or "Your bags are empty.") or "Nothing here matches.")
+    local noAccount = view.place == "bank" and totals.all == 0 and I.BankSlots().first
+    frame.empty:SetText(noAccount and "No bank slot bought yet. The first is free: Purchase bank slot, at the bottom right."
+      or totals.all == 0 and (view.place == "bank" and "Your bank is empty." or "Your bags are empty.") or "Nothing here matches.")
     frame.empty:Show()
     y = -60
   elseif short > 0 then
