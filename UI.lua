@@ -690,6 +690,10 @@ local function FillRow(row, d)
   pcall(row.SetID, row, d.bag)
   pcall(row.button.SetID, row.button, d.slot)
   if row.button.Show then pcall(row.button.Show, row.button) end -- see NewRow: it starts hidden
+  -- The game dims every item a waiting spell can't take (Comprehend Scroll, Feed Pet, an enchant) with the
+  -- button's own overlay, worked out for the slot the button had when it was shown or the spell changed.
+  -- The line may now stand for another slot: ask again.
+  if row.button.UpdateItemContextMatching then pcall(row.button.UpdateItemContextMatching, row.button) end
   if SetItemButtonCount then pcall(SetItemButtonCount, row.button, d.stack or 1) end
   row.pinGlow:SetShown(d.pinned)
   Art(row.star.art, d.pinned and ART.star or ART.starOff, nil, 1, 0.82, 0, d.pinned and 1 or 0.3)
@@ -1545,7 +1549,7 @@ local function Build(view)
       GameTooltip:Hide()
     end)
     empty:Hide()
-    frame.empty = empty
+    frame.unload = empty
   end
   -- Your gold: a plate of its own at the top right, large, every coin down to the copper (the bags only:
   -- with both windows up it would be there twice)
@@ -1774,7 +1778,7 @@ local function PaintSort(view, frame)
   local busy = ns.Sorting() or (InCombatLockdown and InCombatLockdown()) or false
   frame.sort.off = busy
   frame.sort:Paint()
-  local empty = frame.empty
+  local empty = frame.unload
   if not empty then return end
   if Tab(view) == "quiver" and I.AmmoBagHolds() then
     local word = I.AmmoTabName() == "Ammo Pouch" and "Empty pouch" or "Empty quiver"
@@ -1817,7 +1821,12 @@ local function Refresh(view)
   local rows, hollows, state = view.rows, view.hollows, view.state
   local sort = Sort(view)
   local tab = Tab(view)
-  local list, totals = I.Rows({ place = view.place, tab = tab, search = state.search, sort = sort })
+  -- the order stays while the window stays open (selling or using a stack doesn't reshuffle the lines);
+  -- it is worked out afresh on opening, and on a new tab, sort, search or pin
+  local sig = table.concat({ tab, sort.key, tostring(sort.desc), state.search or "", I.pinTurn or 0 }, "|")
+  local keep = state.order and state.order.sig == sig and state.order.ranks or nil
+  local list, totals = I.Rows({ place = view.place, tab = tab, search = state.search, sort = sort, keep = keep })
+  state.order = { sig = sig, ranks = totals.ranks }
 
   local counts = I.TabCounts(view.place)
   for _, h in ipairs(frame.heads) do
@@ -1854,7 +1863,7 @@ local function Refresh(view)
       -- with a long amount, the word "Gold" goes rather than the plate covering the last tab
       local left = frame.tabsEnd or 0
       if frame.sort and frame.sort:GetRight() and frame:GetLeft() then left = math.max(left, frame.sort:GetRight() - frame:GetLeft()) end
-      if frame.empty and frame.empty:IsShown() and frame.empty:GetRight() and frame:GetLeft() then left = math.max(left, frame.empty:GetRight() - frame:GetLeft()) end
+      if frame.unload and frame.unload:IsShown() and frame.unload:GetRight() and frame:GetLeft() then left = math.max(left, frame.unload:GetRight() - frame:GetLeft()) end
       local room = frame:GetWidth() - 12 - left - PURSE_CLEAR
       local worded = full <= room
       if worded then frame.purseLabel:Show() else frame.purseLabel:Hide() end
@@ -2009,6 +2018,7 @@ end
 
 local function Show(view)
   local frame = Build(view)
+  view.state.order = nil -- opened: the list is sorted afresh
   frame:ClearAllPoints()
   local ui = UIState(view)
   local pos = ui and ui.pos

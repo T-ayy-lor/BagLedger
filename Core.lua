@@ -15,7 +15,7 @@
 
 local ADDON, ns = ...
 
-ns.VERSION = "0.2.0"
+ns.VERSION = "0.2.1"
 ns.ICON = [[Interface\Icons\INV_Misc_Bag_08]]
 
 local unpackSafe = unpack or table.unpack
@@ -106,6 +106,13 @@ function ns.InitDB()
   db.folds = type(db.folds) == "table" and db.folds or {}
   db.sorts = type(db.sorts) == "table" and db.sorts or {}
   db.sort = nil -- before 0.2: one sort for every tab
+  -- before 0.2: characters were saved as "<first name>-<realm>", and Forever has no realms, so every
+  -- character with the same first name shared one ("Name-"). Those can't be told apart: dropped.
+  for _, section in ipairs({ db.seen, db.held }) do
+    for key in pairs(section) do
+      if type(key) == "string" and key:sub(-1) == "-" then section[key] = nil end
+    end
+  end
   db.errors = type(db.errors) == "table" and db.errors or {}
   db.ui = type(db.ui) == "table" and db.ui or {}
   db.client = type(db.client) == "table" and db.client or {}

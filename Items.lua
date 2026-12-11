@@ -263,6 +263,7 @@ end
 function I.TogglePin(id)
   if not (id and ns.db) then return false end
   if ns.db.pins[id] then ns.db.pins[id] = nil else ns.db.pins[id] = true end
+  I.pinTurn = (I.pinTurn or 0) + 1 -- pinned rows go first: the window sorts afresh
   return ns.db.pins[id] == true
 end
 
@@ -289,11 +290,21 @@ end
 -- the next one is new again. More of an item already carried isn't new.
 ----------------------------------------------------------------------
 
+-- This character, as "First-Surname". Forever has no realms: every character has a first name and a
+-- surname, and the name functions hand the surname back where retail puts the realm (or join it onto the
+-- name). By first name alone, two characters named alike would share one record.
 local function CharKey()
-  local name = Try(UnitName, "player")
+  local name, surname = Try(UnitFullName, "player")
+  if type(name) ~= "string" or name == "" then name, surname = Try(UnitName, "player") end
   if type(name) ~= "string" or name == "" then return nil end
-  local realm = Try(GetRealmName)
-  return name .. "-" .. (type(realm) == "string" and realm or "")
+  if type(surname) ~= "string" then surname = nil end
+  local first, joined = name:match("^(%S+)[%s%-]+(.+)$")
+  if first then
+    name = first
+    if not surname or surname == "" then surname = joined end
+  end
+  if not surname or surname == "" then return name end
+  return name .. "-" .. surname
 end
 
 -- This character's seen items. Nil until its bags have been read once: the first time, everything
@@ -1135,6 +1146,23 @@ function I.Rows(opts)
     end
     return Tie(a, b)
   end)
+  -- `keep` (item key -> place in the list last time): items already listed keep their order, so a stack
+  -- sold or used doesn't make the lines jump (the user, 2026-12-06: "i dont like how stacks of items jump
+  -- around as i'm vendoring them"). An item new to the list takes its sorted place among them.
+  local keep = opts.keep
+  if keep then
+    local at, kept = {}, {}
+    for i, row in ipairs(out) do
+      if keep[row.key] then
+        at[#at + 1] = i
+        kept[#kept + 1] = row
+      end
+    end
+    table.sort(kept, function(a, b) return keep[a.key] < keep[b.key] end)
+    for n, i in ipairs(at) do out[i] = kept[n] end
+  end
+  totals.ranks = {}
+  for i, row in ipairs(out) do totals.ranks[row.key] = i end
   -- an item in several stacks: a line a stack, together, unless it's folded into one
   local list = {}
   for _, row in ipairs(out) do
